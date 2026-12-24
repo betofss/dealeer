@@ -3,7 +3,7 @@ import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut, updateProfile, sendPasswordResetEmail
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   ArrowRight, CarFront, Gauge, ShieldCheck, Trophy, ChevronLeft, ChevronRight,
   Eye, Sparkles
@@ -118,6 +118,13 @@ export default function App() {
         const loadedGame = data.game || createGameState();
         setProfile(data);
         setGame(loadedGame);
+        try {
+          const board = await getDocs(collection(db, 'leaderboard'));
+          window.DEALER_LEADERBOARD = board.docs.map(item => item.data());
+        } catch (boardError) {
+          console.warn('Ranking público indisponível; o jogo continuará normalmente.', boardError);
+          window.DEALER_LEADERBOARD = [];
+        }
         setEntryStage('game');
         try { localStorage.setItem('g44-introduction-complete', '1'); } catch {}
       } catch (exception) {
@@ -142,6 +149,20 @@ export default function App() {
       await setDoc(doc(db, 'users', user.uid), {
         game: next,
         updatedAt: serverTimestamp()
+      }, { merge: true });
+      const stock = Array.isArray(next.stock) ? next.stock : [];
+      const worth = Math.max(0, Number(next.cash) || 0) + stock.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0);
+      const sales = Math.max(0, Number(next.sold) || 0);
+      const profit = Math.max(0, Number(next.profit) || 0);
+      const elo = Math.max(600, Number(next.elo) || 1000);
+      const points = Math.max(0, Math.floor(profit + sales * 2500));
+      const division = elo >= 2400 ? 'Global' : elo >= 2100 ? 'Diamante' : elo >= 1800 ? 'Platina' : elo >= 1500 ? 'Ouro' : elo >= 1200 ? 'Prata' : 'Bronze';
+      const playerName = user.displayName || user.email?.split('@')[0] || 'Jogador';
+      await setDoc(doc(db, 'leaderboard', user.uid), {
+        uid: user.uid, name: playerName, displayName: playerName, dealerName: next.dealershipName || playerName,
+        division, points, elo, worth, sales, salesValue: Math.max(0, Number(next.soldValue) || 0),
+        bestSale: Math.max(0, Number(next.bestSale) || 0), bestProfit: Math.max(0, Number(next.best) || 0),
+        stockCount: stock.length, updatedAt: serverTimestamp()
       }, { merge: true });
       window.PLAYER_CLOUD_STATUS = 'Progresso salvo na nuvem.';
     } catch (exception) {
