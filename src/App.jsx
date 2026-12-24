@@ -1,152 +1,33 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { ArrowRight, CarFront, Gauge, ShieldCheck, Trophy, LogOut } from 'lucide-react';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { ArrowRight, CarFront, Gauge, ShieldCheck, Trophy, LogOut, ChevronLeft, ChevronRight, Check, X, Sparkles } from 'lucide-react';
 import { auth, db, firebaseConfigured } from './firebase';
+import { initialGame } from './gameData';
+import Game from './Game';
 
-const cover = 'https://res.cloudinary.com/x3tzayel/image/upload/v1798130467/Captura_de_tela_2026-12-24_133910.png';
-
-export default function App() {
-  const [user, setUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  useEffect(() => {
-    if (!auth) { setAuthReady(true); return undefined; }
-    return onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-    });
-  }, []);
-
-  async function submitAccount(event) {
-    event.preventDefault();
-    setError('');
-    setNotice('');
-    if (!firebaseConfigured) {
-      setError('Firebase ainda não foi configurado. Preencha o arquivo .env.local com as credenciais do projeto.');
-      return;
-    }
-    setBusy(true);
-    try {
-      if (mode === 'register') {
-        const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        const cleanName = displayName.trim() || 'Novo gerente';
-        await updateProfile(credential.user, { displayName: cleanName });
-        await setDoc(doc(db, 'users', credential.user.uid), {
-          uid: credential.user.uid,
-          email: credential.user.email,
-          displayName: cleanName,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-          onboarding: { completed: false, step: 0 },
-          game: {
-            level: 1,
-            cash: 250000,
-            reputation: 0,
-            division: 'Bronze',
-            inventory: [],
-            dealership: { name: 'Garagem 44K', level: 1 },
-          },
-        });
-        setNotice('Conta criada! Sua carreira está pronta para começar.');
-      } else {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
-        const profile = await getDoc(doc(db, 'users', auth.currentUser.uid));
-        if (!profile.exists()) {
-          await setDoc(doc(db, 'users', auth.currentUser.uid), {
-            uid: auth.currentUser.uid,
-            email: auth.currentUser.email,
-            displayName: auth.currentUser.displayName || 'Gerente',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-            onboarding: { completed: false, step: 0 },
-            game: { level: 1, cash: 250000, reputation: 0, division: 'Bronze', inventory: [], dealership: { name: 'Garagem 44K', level: 1 } },
-          });
-        }
-      }
-    } catch (err) {
-      const messages = {
-        'auth/email-already-in-use': 'Este e-mail já possui uma conta. Entre com seu acesso.',
-        'auth/invalid-credential': 'E-mail ou senha incorretos.',
-        'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
-        'auth/invalid-email': 'Informe um endereço de e-mail válido.',
-        'permission-denied': 'O Firestore bloqueou a operação. Publique as regras do arquivo firestore.rules.',
-      };
-      setError(messages[err.code] || err.message || 'Não foi possível concluir a operação.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!authReady) return <main className="loading-screen"><div className="loader" />Carregando sua garagem...</main>;
-
-  return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#"><span className="brand-mark"><CarFront size={23}/></span><span>GARAGEM <b>44K</b></span></a>
-        <span className="top-tag">DEALERSHIP SIMULATOR</span>
-        {user && <button className="logout" onClick={() => signOut(auth)}><LogOut size={16}/> Sair</button>}
-      </header>
-
-      <section className="hero">
-        <div className="hero-image" style={{ backgroundImage: `linear-gradient(90deg, rgba(9,11,14,.98) 0%, rgba(9,11,14,.78) 48%, rgba(9,11,14,.2) 100%), url("${cover}")` }} />
-        <div className="hero-content">
-          <div className="eyebrow"><span/> SEU IMPÉRIO COMEÇA AQUI</div>
-          <h1>Mais que carros.<br/><em>Um legado.</em></h1>
-          <p>Compre, negocie, venda e construa a concessionária mais respeitada do mercado.</p>
-          <div className="hero-points">
-            <span><Gauge size={16}/> Gestão estratégica</span>
-            <span><Trophy size={16}/> Ranking e eventos</span>
-            <span><ShieldCheck size={16}/> Progresso salvo</span>
-          </div>
-        </div>
-        <div className="hero-index">EST. 2026 <span> / </span> BUILD YOUR EMPIRE</div>
-      </section>
-
-      <section className="entry-section">
-        <div className="entry-copy">
-          <div className="eyebrow">BEM-VINDO À GARAGEM 44K</div>
-          <h2>{user ? `Olá, ${user.displayName || 'gerente'}.` : 'Assuma o controle.'}</h2>
-          <p>{user ? 'Sua conta está conectada. A próxima etapa é preparar sua concessionária.' : 'Crie sua conta ou entre para iniciar sua jornada no mercado automotivo.'}</p>
-          {user ? (
-            <div className="signed-card">
-              <div className="signed-icon"><CarFront/></div>
-              <div><strong>Conta autenticada</strong><small>{user.email}</small></div>
-              <span className="online-dot"/>
-            </div>
-          ) : (
-            <form className="auth-card" onSubmit={submitAccount}>
-              <div className="tabs">
-                <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => {setMode('login');setError('');}}>Entrar</button>
-                <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => {setMode('register');setError('');}}>Criar conta</button>
-              </div>
-              {mode === 'register' && <label>Nome do gerente<input autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Como deseja ser chamado?" required/></label>}
-              <label>E-mail<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@email.com" required/></label>
-              <label>Senha<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 6 caracteres" required/></label>
-              {error && <div className="feedback error">{error}</div>}
-              {notice && <div className="feedback success">{notice}</div>}
-              <button className="primary-btn" disabled={busy}>{busy ? 'Aguarde...' : mode === 'login' ? 'Entrar na garagem' : 'Criar minha conta'} <ArrowRight size={17}/></button>
-              <small className="secure-note"><ShieldCheck size={13}/> Acesso protegido pelo Firebase Authentication.</small>
-            </form>
-          )}
-          {!firebaseConfigured && <div className="feedback warning">Configure as variáveis do Firebase em .env.local para habilitar o acesso.</div>}
-        </div>
-        <div className="feature-panel">
-          <div className="feature-heading">O MERCADO É SEU</div>
-          <div className="feature-row"><span>01</span><div><b>Negocie sem limites</b><small>Clientes, propostas e oportunidades.</small></div><CarFront/></div>
-          <div className="feature-row"><span>02</span><div><b>Construa sua reputação</b><small>Suba de divisão e dispute o ranking.</small></div><Trophy/></div>
-          <div className="feature-row"><span>03</span><div><b>Expanda sua garagem</b><small>Veículos, colecionáveis e eventos.</small></div><Gauge/></div>
-          <div className="feature-foot">UMA NOVA HISTÓRIA A CADA NEGÓCIO.</div>
-        </div>
-      </section>
-      <footer>GARAGEM 44K <span>•</span> PROJETO DE ESTUDO <span>•</span> BUILD 0.1.0</footer>
-    </main>
-  );
+const cover='https://res.cloudinary.com/x3tzayel/image/upload/v1798130467/Captura_de_tela_2026-12-24_133910.png';
+const tutorialSlides=[
+ {title:'Bem-vindo à sua concessionária',text:'Você é o responsável por transformar uma garagem em uma referência do mercado automotivo. Vamos conhecer os primeiros passos.',image:'https://res.cloudinary.com/x3tzayel/image/upload/v1798130637/Captura_de_tela_2026-12-24_134340.png'},
+ {title:'Analise as oportunidades',text:'Clientes e vendedores vão apresentar propostas. Compare o veículo, o preço e o potencial de revenda antes de decidir.',image:'https://res.cloudinary.com/x3tzayel/image/upload/v1798130725/773d12c9-fbfc-43c8-aa5c-6ad1c06b8eb6.png'},
+ {title:'Aceite bons negócios',text:'Uma proposta interessante pode ampliar seu estoque e abrir caminho para uma venda lucrativa. Você decide quando aceitar.',image:'https://res.cloudinary.com/x3tzayel/image/upload/v1798130832/74de584c-6564-4964-adf3-768090c68c12.png'},
+ {title:'Construa seu estoque',text:'No mercado, explore categorias, encontre modelos de grande procura e escolha veículos compatíveis com seu capital.',image:'https://res.cloudinary.com/x3tzayel/image/upload/v1798130466/Captura_de_tela_2026-12-24_133925.png'},
+ {title:'Negocie e evolua',text:'Venda seus veículos, gerencie as finanças, contrate funcionários e aumente a reputação da sua concessionária.',image:'https://res.cloudinary.com/x3tzayel/image/upload/v1798130465/Captura_de_tela_2026-12-24_133937.png'},
+ {title:'Dispute seu espaço',text:'Ranking, eventos, leilões e Club trazem novos objetivos. Seu progresso fica vinculado à sua conta.',image:'https://res.cloudinary.com/x3tzayel/image/upload/v1798130465/Captura_de_tela_2026-12-24_133950.png'},
+];
+const freshProfile=(user,name)=>({uid:user.uid,email:user.email,displayName:name||user.displayName||'Gerente',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),onboarding:{completed:false,step:0},game:initialGame});
+export default function App(){
+ const [user,setUser]=useState(null),[authReady,setAuthReady]=useState(false),[profileReady,setProfileReady]=useState(false),[profile,setProfile]=useState(null),[game,setGame]=useState(initialGame);
+ const [mode,setMode]=useState('login'),[registerStep,setRegisterStep]=useState(0),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[displayName,setDisplayName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[tutorialStep,setTutorialStep]=useState(0),[saving,setSaving]=useState(false);
+ useEffect(()=>{if(!auth){setAuthReady(true);return;}return onAuthStateChanged(auth,next=>{setUser(next);setAuthReady(true);});},[]);
+ useEffect(()=>{let active=true;async function load(){if(!user){setProfile(null);setProfileReady(true);return;}setProfileReady(false);try{const ref=doc(db,'users',user.uid);let snap=await getDoc(ref);if(!snap.exists()){const data=freshProfile(user,user.displayName);await setDoc(ref,data);snap=await getDoc(ref);}if(!active)return;const data=snap.data();setProfile(data);setGame({...initialGame,...(data.game||{}),dealership:{...initialGame.dealership,...(data.game?.dealership||{})}});setTutorialStep(data.onboarding?.step||0);}catch(e){if(active)setError(e.code==='permission-denied'?'O Firestore recusou a leitura. Publique as regras atualizadas de firestore.rules no console Firebase.':e.message||'Não foi possível carregar seu progresso.');}finally{if(active)setProfileReady(true);}}if(authReady)load();return()=>{active=false;};},[user,authReady]);
+ async function submitAccount(e){e.preventDefault();setError('');setNotice('');if(mode==='register'&&registerStep<2){setRegisterStep(registerStep+1);return;}setBusy(true);try{if(!firebaseConfigured)throw new Error('Firebase não configurado.');if(mode==='register'){const credential=await createUserWithEmailAndPassword(auth,email.trim(),password);const cleanName=displayName.trim()||'Novo gerente';await updateProfile(credential.user,{displayName:cleanName});await setDoc(doc(db,'users',credential.user.uid),freshProfile(credential.user,cleanName));setNotice('Conta criada. Preparando sua concessionária...');}else{await signInWithEmailAndPassword(auth,email.trim(),password);}}catch(err){const messages={'auth/email-already-in-use':'Este e-mail já possui uma conta. Entre com seu acesso.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'Informe um e-mail válido.','permission-denied':'O Firestore bloqueou a operação. Confira as regras publicadas.'};setError(messages[err.code]||err.message||'Não foi possível concluir a operação.');}finally{setBusy(false);}}
+ async function saveGame(next){setGame(next);setSaving(true);try{await updateDoc(doc(db,'users',user.uid),{game:next,updatedAt:serverTimestamp()});}catch(e){setError('Não foi possível salvar seu progresso: '+(e.code==='permission-denied'?'permissão negada no Firestore.':e.message));}finally{setSaving(false);}}
+ async function finishTutorial(){try{await updateDoc(doc(db,'users',user.uid),{onboarding:{completed:true,step:tutorialSlides.length},game,updatedAt:serverTimestamp()});setProfile(p=>({...p,onboarding:{completed:true,step:tutorialSlides.length}}));}catch(e){setError('Não foi possível salvar a conclusão do tutorial: '+e.message);}}
+ async function logout(){await signOut(auth);setProfile(null);setProfileReady(false);setMode('login');setRegisterStep(0);}
+ if(!authReady||user&&!profileReady)return <main className="loading-screen"><div className="loader"/> {user?'Preparando sua concessionária...':'Carregando Garagem 44K...'}</main>;
+ if(user&&profile){if(!profile.onboarding?.completed)return <main className="tutorial-shell"><div className="tutorial-top"><span className="brand"><span className="brand-mark"><CarFront/></span> GARAGEM <b>44K</b></span><button onClick={finishTutorial}>Pular introdução <ArrowRight size={15}/></button></div><div className="tutorial-card"><div className="tutorial-visual" style={{backgroundImage:`linear-gradient(90deg,rgba(8,10,13,.18),rgba(8,10,13,.7)),url("${tutorialSlides[tutorialStep]?.image}")`}}><span>PASSO {tutorialStep+1} / {tutorialSlides.length}</span></div><div className="tutorial-copy"><div className="eyebrow"><Sparkles size={14}/> SUA JORNADA COMEÇA AGORA</div><h1>{tutorialSlides[tutorialStep]?.title}</h1><p>{tutorialSlides[tutorialStep]?.text}</p><div className="tutorial-progress">{tutorialSlides.map((s,i)=><span key={s.title} className={i<=tutorialStep?'done':''}/>)}</div><div className="tutorial-actions"><button className="secondary-btn" disabled={tutorialStep===0} onClick={()=>setTutorialStep(tutorialStep-1)}><ChevronLeft/> Voltar</button><button className="primary-btn" onClick={()=>tutorialStep===tutorialSlides.length-1?finishTutorial():setTutorialStep(tutorialStep+1)}>{tutorialStep===tutorialSlides.length-1?'Entrar na concessionária':'Continuar'} <ChevronRight/></button></div></div></div></main>;}
+ return <Game user={user} game={game} onGameChange={saveGame} onLogout={logout}/>;
+ }
+ return <main className="app-shell"><header className="topbar"><a className="brand" href="#"><span className="brand-mark"><CarFront size={23}/></span><span>GARAGEM <b>44K</b></span></a><span className="top-tag">DEALERSHIP SIMULATOR</span></header><section className="hero"><div className="hero-image" style={{backgroundImage:`linear-gradient(90deg,rgba(9,11,14,.98) 0%,rgba(9,11,14,.78) 48%,rgba(9,11,14,.2) 100%),url("${cover}")`}}/><div className="hero-content"><div className="eyebrow"><span/> SEU IMPÉRIO COMEÇA AQUI</div><h1>Mais que carros.<br/><em>Um legado.</em></h1><p>Compre, negocie, venda e construa a concessionária mais respeitada do mercado.</p><div className="hero-points"><span><Gauge size={16}/> Gestão estratégica</span><span><Trophy size={16}/> Ranking e eventos</span><span><ShieldCheck size={16}/> Progresso salvo</span></div></div><div className="hero-index">EST. 2026 <span> / </span> BUILD YOUR EMPIRE</div></section><section className="entry-section"><div className="entry-copy"><div className="eyebrow">BEM-VINDO À GARAGEM 44K</div><h2>Assuma o controle.</h2><p>Crie sua conta ou entre para iniciar sua jornada no mercado automotivo.</p><form className="auth-card" onSubmit={submitAccount}><div className="tabs"><button type="button" className={mode==='login'?'active':''} onClick={()=>{setMode('login');setError('');}}>Entrar</button><button type="button" className={mode==='register'?'active':''} onClick={()=>{setMode('register');setRegisterStep(0);setError('');}}>Criar conta</button></div>{mode==='register'&&<div className="register-progress"><span>ETAPA {registerStep+1} DE 3</span><div><i style={{width:`${(registerStep+1)/3*100}%`}}/></div></div>}{mode==='register'&&registerStep===0&&<label>Nome do gerente<input autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Como deseja ser chamado?" required/></label>}{(mode==='login'||registerStep>=1)&&<label>E-mail<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@email.com" required/></label>}{mode==='register'&&registerStep===2&&<label>Senha<input type="password" autoComplete="new-password" minLength={6} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 6 caracteres" required/></label>}{mode==='login'&&<label>Senha<input type="password" autoComplete="current-password" minLength={6} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha" required/></label>}{error&&<div className="feedback error">{error}</div>}{notice&&<div className="feedback success">{notice}</div>}<button className="primary-btn" disabled={busy}>{busy?'Aguarde...':mode==='login'?'Entrar na garagem':registerStep===2?'Criar minha conta':'Continuar'} <ArrowRight size={17}/></button>{mode==='register'&&registerStep>0&&<button type="button" className="back-step" onClick={()=>setRegisterStep(registerStep-1)}>Voltar etapa</button>}<small className="secure-note"><ShieldCheck size={13}/> Acesso protegido pelo Firebase Authentication.</small></form>{!firebaseConfigured&&<div className="feedback warning">Configure o Firebase para habilitar o acesso.</div>}</div><div className="feature-panel"><div className="feature-heading">O MERCADO É SEU</div><div className="feature-row"><span>01</span><div><b>Negocie sem limites</b><small>Clientes, propostas e oportunidades.</small></div><CarFront/></div><div className="feature-row"><span>02</span><div><b>Construa sua reputação</b><small>Suba de divisão e dispute o ranking.</small></div><Trophy/></div><div className="feature-row"><span>03</span><div><b>Expanda sua garagem</b><small>Veículos, colecionáveis e eventos.</small></div><Gauge/></div><div className="feature-foot">UMA NOVA HISTÓRIA A CADA NEGÓCIO.</div></div></section><footer>GARAGEM 44K <span>•</span> PROJETO DE ESTUDO <span>•</span> BUILD 0.2.0</footer></main>;
 }
