@@ -53,7 +53,7 @@ const nextPlayerLevel=()=>Math.min(30,playerLevel()+1);
 const eloTier=r=>r>=2400?'Global · Mundo':r>=2100?'Diamante · Continente':r>=1800?'Platina · País':r>=1500?'Ouro · Estado':r>=1200?'Prata · Cidade':'Bronze · Bairro';
 const fragmentCost=c=>Math.max(6,Math.min(120,Math.ceil(c.price/2500000)));
 const VIP_THRESHOLDS=[0,100000,500000,2000000,8000000,20000000,50000000,100000000,200000000,400000000];
-const VIP_PARTS=window.GARAGEM 44K_VIP_PARTS||[];
+const VIP_PARTS=window.STRADALE_VIP_PARTS||[];
 const vipLevel=()=>Math.max(1,Math.min(10,VIP_THRESHOLDS.filter(x=>worth()>=x).length));
 const itemValue=(item,c)=>round(price(c)*(1+Math.max(0,Math.min(20,Number(item.condition)||0))/100));
 const isCarPass=c=>c.tag==='pass'||c.tag==='frag'||c.category==='CarPass'||Number(c.carpassPrice)>0;
@@ -98,13 +98,13 @@ function nextClient() {
 function sell(uid, value, risk, special, boosted) {
   const i = S.stock.findIndex(x => x.uid === uid);
   if (i < 0) return false;
-  const dailyLimit = 50 + Math.max(0,Number(window.GARAGEM 44K_ALLIANCE_DAILY_LIMIT)||0);
+  const dailyLimit = 50 + Math.max(0,Number(window.STRADALE_ALLIANCE_DAILY_LIMIT)||0);
   if (!S.club && S.comp.day.n >= dailyLimit) { toast('Limite diário de '+dailyLimit+' vendas atingido.'); clubModal(); return false; }
   const item = S.stock[i], c = byId(item.id);
   if(item.auctionOnly){toast('Este modelo só pode ser vendido na Casa de Leilões.');return false;}
   S.stock.splice(i,1);
   const defaulted = Math.random() * 100 < risk;
-  const allianceBonus = Math.max(0,Math.min(20,Number(window.GARAGEM 44K_ALLIANCE_SALES_BONUS)||0));
+  const allianceBonus = Math.max(0,Math.min(20,Number(window.STRADALE_ALLIANCE_SALES_BONUS)||0));
   const marketingBonus=Math.max(0,Math.min(5,((Number(S.business?.marketing)||1)-1)*0.5));
   const specializationBonus=Math.max(0,Math.min(3,(S.business?.specializations||[]).length*0.5));
   let received = defaulted ? round(value * .5) : round(value * (1 + (allianceBonus+marketingBonus+specializationBonus) / 100));
@@ -115,7 +115,7 @@ function sell(uid, value, risk, special, boosted) {
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   recordConfiguredEventSale(c);
-  if(window.GARAGEM 44K_RECORD_SEASON_ACTIVITY){window.GARAGEM 44K_RECORD_SEASON_ACTIVITY('sales',1);if(gain>0)window.GARAGEM 44K_RECORD_SEASON_ACTIVITY('profit',gain);if(c.tag==='pop')window.GARAGEM 44K_RECORD_SEASON_ACTIVITY('popular',1);if(Number(c.price)>=500000)window.GARAGEM 44K_RECORD_SEASON_ACTIVITY('luxury',1);}
+  if(window.STRADALE_RECORD_SEASON_ACTIVITY){window.STRADALE_RECORD_SEASON_ACTIVITY('sales',1);if(gain>0)window.STRADALE_RECORD_SEASON_ACTIVITY('profit',gain);if(c.tag==='pop')window.STRADALE_RECORD_SEASON_ACTIVITY('popular',1);if(Number(c.price)>=500000)window.STRADALE_RECORD_SEASON_ACTIVITY('luxury',1);}
   S.cash += received; S.profit += gain; S.sold++; S.soldValue = Math.max(0,Number(S.soldValue)||0) + received; S.bestSale=Math.max(Number(S.bestSale)||0,received); S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
@@ -387,7 +387,7 @@ function recordConfiguredEventSale(vehicle){
   S.eventProgress[ev.id]=(Number(S.eventProgress[ev.id])||0)+1;const goal=Math.max(1,Number(ev.goal)||1);
   if(S.eventProgress[ev.id]>=goal){S.cash+=Number(ev.rewardCash)||0;S.frags+=Number(ev.rewardFrags)||0;S.pist+=Number(ev.rewardPistons)||0;
    (ev.rewardVehicleIds||[]).forEach(id=>{const car=byId(id);if(car){addCar(id,0,{eventReward:true,auctionOnly:car.tag==='auction'});if(!S.collection.includes(id))S.collection.push(id);}});
-   S.eventClaimed.push(ev.id);if(window.GARAGEM 44K_RECORD_SEASON_ACTIVITY)window.GARAGEM 44K_RECORD_SEASON_ACTIVITY('events',1);toast('🏆 Evento '+(ev.title||'especial')+' concluído! Recompensas recebidas.');
+   S.eventClaimed.push(ev.id);if(window.STRADALE_RECORD_SEASON_ACTIVITY)window.STRADALE_RECORD_SEASON_ACTIVITY('events',1);toast('🏆 Evento '+(ev.title||'especial')+' concluído! Recompensas recebidas.');
   }
  });
 }
@@ -426,7 +426,7 @@ function rollover() {
 const act = {
   go(v) { if(v==='garagem'){page='mercado';marketTab='estoque';}else{page=v;if(v==='mercado')marketTab='mercado';}render();scrollTo(0,0); },
   marketTab(v){marketTab=v;render();},
-  playerLogout(){if(window.GARAGEM 44K_AUTH)window.GARAGEM 44K_AUTH.logout().catch(error=>toast('Não foi possível encerrar a sessão: '+error.message));closeModal();},
+  playerLogout(){if(window.STRADALE_AUTH)window.STRADALE_AUTH.logout().catch(error=>toast('Não foi possível encerrar a sessão: '+error.message));closeModal();},
   restoreGuest(){if(!confirm('Restaurar o progresso visitante deste dispositivo? Isso substituirá o progresso atual da conta.'))return;if(window.restoreGuestProgress&&window.restoreGuestProgress()){closeModal();toast('Progresso visitante restaurado e sincronizado.');}else toast('Não foi encontrado um backup visitante.');},
   category(v) { filter.category = v; render(); },
   account(){const u=window.PLAYER_USER;modal('<div class="pad"><h2>Conta GARAGEM 44K</h2><p>Seu progresso está vinculado à sua conta e sincronizado com a nuvem.</p><p><b>'+esc(u&&u.displayName||u&&u.email||'Jogador')+'</b></p><p class="muted" id="playerAuthStatus">'+esc(window.PLAYER_CLOUD_STATUS||'Conta conectada.')+'</p><button data-a="playerLogout" class="primary">Sair da conta</button><button data-a="close">Fechar</button></div>');},
