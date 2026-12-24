@@ -565,6 +565,28 @@ function enableDrag() {
   el.onpointercancel = () => { start = null; el.style.transform = ''; };
 }
 
+// Inicialização explícita após carregar o perfil individual do Firestore.
+// O script legado também é carregado antes do React; por isso o estado pode ser
+// substituído posteriormente por um perfil cujo cliente ainda está vazio.
+window.initializePlayerGame = () => {
+  S.trends = S.trends || {};
+  if (!Object.keys(S.trends).length) newTrends();
+  S.comp = S.comp || {
+    day: { k: dateKey(), n: 0 },
+    week: { k: weekKey(), n: 0 },
+    pop: { k: weekKey(), n: 0 }
+  };
+  S.stock = Array.isArray(S.stock) ? S.stock : [];
+  S.staff = Array.isArray(S.staff) ? S.staff : [];
+  S.chats = Array.isArray(S.chats) ? S.chats : [];
+  S.fav = Array.isArray(S.fav) ? S.fav : [];
+  S.claimed = Array.isArray(S.claimed) ? S.claimed : [];
+  S.collection = Array.isArray(S.collection) ? S.collection : [];
+  if (!S.client) S.client = makeClient();
+  rollover();
+  render();
+};
+
 /* ---------- Início e relógio ---------- */
 if (!Object.keys(S.trends).length) newTrends();
 if (!S.client) S.client = makeClient();
