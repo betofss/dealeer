@@ -157,10 +157,13 @@ export default function App() {
       const elo = Math.max(600, Number(next.elo) || 1000);
       const points = Math.max(0, Math.floor(profit + sales * 2500));
       const division = elo >= 2400 ? 'Global' : elo >= 2100 ? 'Diamante' : elo >= 1800 ? 'Platina' : elo >= 1500 ? 'Ouro' : elo >= 1200 ? 'Prata' : 'Bronze';
-      const playerName = user.displayName || user.email?.split('@')[0] || 'Jogador';
+      const playerName = next.profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Jogador';
       try {
         await setDoc(doc(db, 'leaderboard', user.uid), {
-          uid: user.uid, name: playerName, displayName: playerName, dealerName: next.dealershipName || playerName,
+          uid: user.uid, name: playerName, displayName: playerName, dealerName: next.profile?.dealershipName || next.dealershipName || playerName,
+          logoUrl: next.profile?.logoUrl || '', description: next.profile?.description || '',
+          publicLogbook: next.profile?.publicLogbook !== false,
+          logbook: next.profile?.publicLogbook === false ? [] : (Array.isArray(next.profile?.logbook) ? next.profile.logbook.slice(0, 30) : []),
           division, points, elo, worth, sales, salesValue: Math.max(0, Number(next.soldValue) || 0),
           bestSale: Math.max(0, Number(next.bestSale) || 0), bestProfit: Math.max(0, Number(next.best) || 0),
           stockCount: stock.length, updatedAt: serverTimestamp()
