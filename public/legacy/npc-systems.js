@@ -465,7 +465,8 @@
     }
   }, true);
 
-  window.G44_LOG_ACTIVITY=logActivity;\n  window.__G44_WORLD_RESET=()=>{active=false;tab='factions';};
+  window.G44_LOG_ACTIVITY=logActivity;
+  window.__G44_WORLD_RESET=()=>{active=false;tab='factions';};
   setInterval(tickWorld,5000);
   setInterval(()=>{
     if(active && window.PLAYER_USER?.uid && $('#main') && !$('#main').querySelector('.world-page'))renderWorld();
