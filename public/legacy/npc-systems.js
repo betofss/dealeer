@@ -35,6 +35,9 @@
     w.contracts = Array.isArray(w.contracts) ? w.contracts : [];
     w.auctions = Array.isArray(w.auctions) ? w.auctions : [];
     w.ads = Array.isArray(w.ads) ? w.ads : [];
+    w.log = Array.isArray(w.log) ? w.log : [];
+    s.profile = s.profile || { displayName:window.PLAYER_USER.displayName||'Jogador', dealershipName:s.dealershipName||'Garagem 44K', logoUrl:'', description:'Concessionária em evolução.', publicLogbook:true, logbook:[] };
+    s.profile.logbook = Array.isArray(s.profile.logbook) ? s.profile.logbook : [];
     w.collectibles = Array.isArray(w.collectibles) ? w.collectibles : [];
     w.membership = w.membership || null;
     w.factionClaims = Array.isArray(w.factionClaims) ? w.factionClaims : [];
@@ -77,10 +80,12 @@
     if (w.auctions.some(lot => lot.status === 'open' && lot.endsAt > Date.now())) return;
     const history = w.auctions.filter(lot => lot.status !== 'open').slice(0, 4);
     const pool = cars().filter(car => !['pass','frag','auction'].includes(car.tag) && Number(car.price) >= 90000);
-    const shuffled = [...pool].sort(() => Math.random() - .5).slice(0, 4);
+    const shuffled = [...pool].sort(() => Math.random() - .5).slice(0, 3);
+    const seized = cars().filter(car => car.tag === 'auction').sort(() => Math.random() - .5)[0];
+    if (seized) shuffled.push(seized);
     w.auctions = [...history, ...shuffled.map((car, index) => ({
       id:'npc-lot-'+Date.now()+'-'+index, vehicleId:car.id, vehicleName:car.brand+' '+car.model,
-      seller:npcNames[index % npcNames.length], openingBid:round(car.price*.72),
+      seller:car.tag==='auction'?'Pátio de apreensões':npcNames[index % npcNames.length], seized:car.tag==='auction', openingBid:round(car.price*.72),
       currentBid:round(car.price*.72), highestBidder:'npc', reserved:0,
       endsAt:Date.now()+90000+index*25000, nextNpcBidAt:Date.now()+12000,
       status:'open', npcBidCount:0
@@ -91,7 +96,7 @@
     const items = [
       ['factions','Alianças NPC'],['auctions','Leilões NPC'],['contracts','Contratos'],
       ['bank','Banco'],['business','Concessionária'],['collectibles','Colecionáveis'],
-      ['ads','Anúncios'],['rivals','Rivais NPC']
+      ['ads','Anúncios'],['rivals','Rivais NPC'],['profile','Perfil do jogador']
     ];
     return '<div class="world-tabs">'+items.map(([id,label]) =>
       '<button data-world-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+label+'</button>'
@@ -112,7 +117,7 @@
     const w=ensureWorld(); ensureAuctions();
     return '<h1>Leilões globais contra NPCs</h1><p>Os lances reservam dinheiro. Se um NPC superar sua oferta, a reserva é devolvida; se você vencer, o veículo entra no seu estoque ao encerrar o lote.</p><div class="world-grid">'+w.auctions.map(lot => {
       const open=lot.status==='open'&&lot.endsAt>Date.now(), player=lot.highestBidder==='player';
-      return '<article class="card world-card"><small>LOTE · '+esc(lot.seller)+'</small><h2>'+esc(lot.vehicleName)+'</h2><div class="world-auction-art">🔨</div><p>Lance atual <b>'+money(lot.currentBid)+'</b></p><p>'+ (player?'<span class="badge ok">Você está vencendo</span>':'<span class="badge">NPC está vencendo</span>')+'</p><p>Encerra em <b>'+Math.max(0,Math.ceil((lot.endsAt-Date.now())/1000))+'s</b></p><button class="primary wide" data-world-action="bid" data-world-id="'+lot.id+'" '+(!open?'disabled':'')+'>Lance mínimo '+money(Math.ceil(lot.currentBid*1.05))+'</button></article>';
+      return '<article class="card world-card"><small>LOTE · '+esc(lot.seller)+(lot.seized?' · VEÍCULO APREENDIDO / EXCLUSIVO':'')+'</small><h2>'+esc(lot.vehicleName)+'</h2><div class="world-auction-art">🔨</div><p>Lance atual <b>'+money(lot.currentBid)+'</b></p><p>'+ (player?'<span class="badge ok">Você está vencendo</span>':'<span class="badge">NPC está vencendo</span>')+'</p><p>Encerra em <b>'+Math.max(0,Math.ceil((lot.endsAt-Date.now())/1000))+'s</b></p><button class="primary wide" data-world-action="bid" data-world-id="'+lot.id+'" '+(!open?'disabled':'')+'>Lance mínimo '+money(Math.ceil(lot.currentBid*1.05))+'</button></article>';
     }).join('')+'</div><button data-world-action="refresh-auctions">Atualizar leilões encerrados</button>';
   }
 
@@ -151,7 +156,23 @@
     return '<h1>Anúncios dos seus veículos</h1><p>Publique veículos para compradores NPC. O fechamento pode render de 80% a 150% do custo: a pior liquidação representa até 20% de prejuízo.</p><div class="world-contract-actions"><article class="card"><h2>Veículos disponíveis</h2>'+((s.stock||[]).filter(item=>!item.auctionOnly&&!w.ads.some(ad=>ad.vehicleUid===item.uid&&ad.status==='open')).map(item=>{const car=carById(item.id);return car?'<div class="item"><b>'+esc(car.brand+' '+car.model)+'</b><span>'+money(item.cost)+' · '+ '<button data-world-action="advertise" data-world-id="'+item.uid+'">Publicar anúncio</button></span></div>':'';}).join('')||'<p>Não há veículos livres para anunciar.</p>')+'</article><article class="card"><h2>Anúncios ativos</h2>'+w.ads.map(ad=>'<div class="item"><b>'+esc(ad.vehicleName)+'</b><span>'+money(ad.askingPrice)+' · '+esc(ad.status)+(ad.status==='open'?' · '+Math.max(0,Math.ceil((ad.endsAt-Date.now())/1000))+'s':' · recebido '+money(ad.received||0))+'</span></div>').join('')+'</article></div>';
   }
 
-  function renderRivals() {
+
+  function logActivity(message) {
+    const s=state(), w=ensureWorld();
+    if(!s||!w)return;
+    const entry={at:Date.now(),text:String(message).slice(0,180)};
+    w.log.unshift(entry);w.log=w.log.slice(0,30);
+    s.profile=s.profile||{displayName:window.PLAYER_USER?.displayName||'Jogador',dealershipName:'Garagem 44K',publicLogbook:true,logbook:[]};
+    s.profile.logbook=Array.isArray(s.profile.logbook)?s.profile.logbook:[];
+    s.profile.logbook.unshift(entry);s.profile.logbook=s.profile.logbook.slice(0,30);
+  }
+  function renderProfile() {
+    const s=state(),p=s.profile||{},w=ensureWorld();
+    const logo=/^https?:\\/\\//i.test(p.logoUrl||'')?'<img class="world-profile-logo" src="'+esc(p.logoUrl)+'" alt="Logo da concessionária">':'<div class="world-profile-logo-placeholder">44K</div>';
+    const board=(window.DEALER_LEADERBOARD||[]).filter(x=>x.uid!==window.PLAYER_USER?.uid&&x.publicLogbook!==false).slice(0,8);
+    return '<div class="world-profile-hero">'+logo+'<div><small>PERFIL DO JOGADOR</small><h2>'+esc(p.dealershipName||s.dealershipName||'Garagem 44K')+'</h2><p>'+esc(p.description||'Concessionária em evolução.')+'</p><span>'+esc(p.displayName||window.PLAYER_USER?.displayName||'Jogador')+'</span></div></div><form id="world-profile-form" class="card world-profile-form"><h2>Identidade da concessionária</h2><label>Nome da concessionária<input name="dealershipName" maxlength="32" value="'+esc(p.dealershipName||s.dealershipName||'Garagem 44K')+'" required></label><label>Nome público do jogador<input name="displayName" maxlength="24" value="'+esc(p.displayName||window.PLAYER_USER?.displayName||'Jogador')+'"></label><label>Logo (URL HTTPS)<input name="logoUrl" type="url" value="'+esc(p.logoUrl||'')+'" placeholder="https://..."></label><label>Apresentação<textarea name="description" maxlength="240">'+esc(p.description||'Concessionária em evolução.')+'</textarea></label><label class="option"><input type="checkbox" name="publicLogbook" '+(p.publicLogbook===false?'':'checked')+'><span><b>Compartilhar histórico no ranking</b><br><small>Outros jogadores autenticados poderão ver os últimos registros.</small></span></label><button class="primary" type="submit">Salvar perfil</button></form><div class="world-metrics"><span><b>'+money(s.cash)+'</b><small>CAIXA</small></span><span><b>'+money((Number(s.cash)||0)+(s.stock||[]).reduce((n,x)=>n+(Number(x.cost)||0),0))+'</b><small>PATRIMÔNIO</small></span><span><b>'+Number(s.sold||0)+'</b><small>VENDAS</small></span><span><b>'+((s.stock||[]).length)+'</b><small>VEÍCULOS</small></span></div><h2>Histórico da sua garagem</h2>'+((p.logbook||[]).map(entry=>'<div class="item"><b>'+esc(entry.text)+'</b><span>'+new Date(entry.at).toLocaleString('pt-BR')+'</span></div>').join('')||'<p>Nenhuma atividade registrada ainda.</p>')+'<h2>Concessionárias de outros jogadores</h2>'+board.map(x=>'<div class="item"><b>'+esc(x.dealerName||x.displayName||'Concessionária')+'</b><span>'+esc(x.displayName||'Jogador')+' · '+Number(x.elo||0)+' ELO</span></div>').join('');
+  }
+\n  function renderRivals() {
     const w=ensureWorld(), s=state();
     const player={name:window.PLAYER_USER?.displayName||window.PLAYER_USER?.email?.split('@')[0]||'Sua garagem',elo:Number(s.elo)||1000,worth:(Number(s.cash)||0)+(s.stock||[]).reduce((sum,item)=>sum+(Number(item.cost)||0),0),sales:Number(s.sold)||0,you:true};
     const rows=[...w.rivals,player].sort((a,b)=>Number(b.elo)-Number(a.elo));
@@ -164,7 +185,7 @@
     const content = ({
       factions:renderFactions, auctions:renderAuctions, contracts:renderContracts,
       bank:renderBank, business:renderBusiness, collectibles:renderCollectibles,
-      ads:renderAds, rivals:renderRivals
+      ads:renderAds, rivals:renderRivals, profile:renderProfile
     }[tab] || renderFactions)();
     $('#main').innerHTML='<div class="world-page"><div class="world-heading"><small>GARAGEM 44K · ECONOMIA NPC</small><div class="row between"><h1>Mundo da garagem</h1><button data-world-action="back">Voltar ao jogo</button></div></div>'+renderTabs()+content+'</div>';
     rendering=false;
@@ -183,17 +204,17 @@
   function joinFaction(id) {
     const w=ensureWorld(), f=w.factions.find(item=>item.id===id);
     if (!f || w.membership) return;
-    w.membership=id; f.members++; notify('Entrada aprovada automaticamente em '+f.name+'.');
+    w.membership=id; f.members++; logActivity('Entrada aprovada na aliança '+f.name+'.'); notify('Entrada aprovada automaticamente em '+f.name+'.');
   }
   function contribute(id) {
     const s=state(), w=ensureWorld(), f=w.factions.find(item=>item.id===id);
     if (!f || s.cash<25000) return notify('Caixa insuficiente para contribuir.');
-    s.cash-=25000; f.treasury+=25000; notify('Contribuição registrada na tesouraria.');
+    s.cash-=25000; f.treasury+=25000; logActivity('Contribuição de R$ 25 mil para '+f.name+'.'); notify('Contribuição registrada na tesouraria.');
   }
   function research(id) {
     const s=state(), w=ensureWorld(), f=w.factions.find(item=>item.id===id);
     if (!f || s.cash<75000) return notify('Caixa insuficiente para financiar a pesquisa.');
-    s.cash-=75000; f.treasury+=75000; f.research++; (s.factionTokens=s.factionTokens||0); s.factionTokens++;
+    s.cash-=75000; f.treasury+=75000; f.research++; (s.factionTokens=s.factionTokens||0); s.factionTokens++; logActivity('Pesquisa financiada na aliança '+f.name+'.');
     notify('Pesquisa da aliança avançou um nível.');
   }
   function mission(id) {
@@ -204,7 +225,7 @@
     s.cash+=f.reward; s.factionTokens=(Number(s.factionTokens)||0)+1;
     s.factionBadges=Array.isArray(s.factionBadges)?s.factionBadges:[];
     s.factionBadges.push('crest-'+id); w.factionClaims.push(id);
-    notify('Missão concluída! '+money(f.reward)+' e um token foram creditados.');
+    logActivity('Missão da aliança '+f.name+' concluída.'); notify('Missão concluída! '+money(f.reward)+' e um token foram creditados.');
   }
 
   function bid(id) {
@@ -213,7 +234,7 @@
     const amount=Math.ceil(lot.currentBid*1.05), old=lot.highestBidder==='player'?Number(lot.reserved)||0:0;
     if (s.cash < amount-old) return notify('Caixa insuficiente para reservar o lance.');
     s.cash-=amount-old; lot.currentBid=amount; lot.highestBidder='player'; lot.reserved=amount; lot.nextNpcBidAt=Date.now()+12000;
-    notify('Lance reservado. Aguarde a disputa com os NPCs.');
+    logActivity('Lance reservado no lote '+lot.vehicleName+' por '+money(amount)+'.'); notify('Lance reservado. Aguarde a disputa com os NPCs.');
   }
 
   function createContract(kind,id) {
@@ -235,7 +256,7 @@
       price, cost:item?.cost||0, dealer, status:'aguardando resposta', npcDecision:Math.random()<.8?'accepted':'rejected',
       expiresAt:Date.now()+45000, reserved:kind==='buy'?price:0
     });
-    notify('Contrato enviado para '+dealer+'.');
+    logActivity('Contrato de '+(kind==='buy'?'compra':'venda')+' enviado a '+dealer+' para '+car.brand+' '+car.model+'.'); notify('Contrato enviado para '+dealer+'.');
   }
 
   function respondContract(id, accept) {
@@ -253,7 +274,7 @@
     }
     contract.status=accepted?'concluído':'recusado';
     contract.reserved=0;
-    notify(accepted?'Contrato concluído e transferência realizada.':'Contrato recusado; reservas devolvidas quando aplicável.');
+    if(accepted)logActivity('Contrato concluído com '+contract.dealer+': '+contract.vehicleName+'.'); notify(accepted?'Contrato concluído e transferência realizada.':'Contrato recusado; reservas devolvidas quando aplicável.');
   }
 
   function requestLoan(amount) {
@@ -263,13 +284,13 @@
     const interest=bank.creditScore>=750?.08:bank.creditScore>=650?.12:.16;
     s.cash+=amount;
     bank.loan={principal:amount,balance:Math.round(amount*(1+interest)),interest,dueAt:Date.now()+300000};
-    notify('Empréstimo aprovado. Juros simulados de '+Math.round(interest*100)+'%.');
+    logActivity('Empréstimo de '+money(amount)+' contratado no banco.'); notify('Empréstimo aprovado. Juros simulados de '+Math.round(interest*100)+'%.');
   }
   function repayLoan() {
     const s=state(), bank=ensureWorld().bank, loan=bank.loan;
     if (!loan) return;
     if (s.cash<loan.balance) return notify('Caixa insuficiente para quitar o empréstimo.');
-    s.cash-=loan.balance; bank.loan=null; bank.creditScore=Math.min(850,bank.creditScore+15);
+    s.cash-=loan.balance; bank.loan=null; bank.creditScore=Math.min(850,bank.creditScore+15); logActivity('Empréstimo quitado no banco.');
     notify('Empréstimo quitado. Seu score melhorou.');
   }
   function invest(risk) {
@@ -277,7 +298,7 @@
     const amount=risk==='conservative'?25000:50000;
     if (s.cash<amount) return notify('Caixa insuficiente para investir.');
     s.cash-=amount;
-    bank.investments.unshift({id:'investment-'+Date.now(),principal:amount,risk,maturityAt:Date.now()+90000,status:'open',result:0});
+    bank.investments.unshift({id:'investment-'+Date.now(),principal:amount,risk,maturityAt:Date.now()+90000,status:'open',result:0}); logActivity('Investimento '+risk+' iniciado com '+money(amount)+'.');
     notify('Investimento iniciado. Resultado em 90 segundos.');
   }
 
@@ -290,14 +311,14 @@
     if (id==='specialization') b.specializations.push('Vendas premium');
     if (id==='employee') b.employees.push({id:'manager-'+Date.now(),role:'Gerente',hiredAt:Date.now()});
     if (id==='marketing') b.marketing=Math.min(10,(Number(b.marketing)||1)+1);
-    notify('Melhoria da concessionária adquirida.');
+    logActivity('Melhoria da concessionária adquirida: '+id+'.'); notify('Melhoria da concessionária adquirida.');
   }
 
   function buyCollectible(id) {
     const s=state(), w=ensureWorld(), item=collectibleCatalog.find(x=>x.id===id);
     if (!item || w.collectibles.some(x=>x.id===id)) return;
     if (s.cash<item.price) return notify('Caixa insuficiente para este colecionável.');
-    s.cash-=item.price; w.collectibles.push({...item,acquiredAt:Date.now()});
+    s.cash-=item.price; w.collectibles.push({...item,acquiredAt:Date.now()}); logActivity('Colecionável adquirido: '+item.name+'.');
     notify(item.name+' adicionado à coleção.');
   }
 
@@ -305,7 +326,7 @@
     const s=state(), w=ensureWorld(), item=(s.stock||[]).find(x=>Number(x.uid)===Number(uid));
     if (!item || item.auctionOnly || w.ads.some(ad=>ad.vehicleUid===item.uid&&ad.status==='open')) return;
     const car=carById(item.id); if (!car) return;
-    w.ads.unshift({id:'ad-'+Date.now(),vehicleUid:item.uid,vehicleId:item.id,vehicleName:car.brand+' '+car.model,askingPrice:round(item.cost*1.1),cost:item.cost,endsAt:Date.now()+60000,status:'open'});
+    w.ads.unshift({id:'ad-'+Date.now(),vehicleUid:item.uid,vehicleId:item.id,vehicleName:car.brand+' '+car.model,askingPrice:round(item.cost*1.1),cost:item.cost,endsAt:Date.now()+60000,status:'open'}); logActivity('Anúncio publicado: '+car.brand+' '+car.model+'.');
     notify('Anúncio publicado. Compradores NPC analisarão a oferta.');
   }
 
@@ -319,8 +340,8 @@
       if (lot.status!=='open') return;
       if (now>=lot.endsAt) {
         if (lot.highestBidder==='player') {
-          addCar(lot.vehicleId,lot.currentBid,{npcAuctionPurchase:true});
-          lot.status='vencido por você';
+          addCar(lot.vehicleId,lot.currentBid,{npcAuctionPurchase:true,auctionOnly:!!carById(lot.vehicleId)?.tag==='auction'});
+          lot.status='vencido por você'; logActivity('Leilão vencido: '+lot.vehicleName+' por '+money(lot.currentBid)+'.');
           notify('Leilão vencido! '+lot.vehicleName+' foi transferido para seu estoque.');
         } else lot.status='arrematado por NPC';
         lot.reserved=0; changed=true; return;
@@ -349,7 +370,7 @@
       s.stock.splice(index,1);s.cash+=received;s.profit=(Number(s.profit)||0)+(received-item.cost);s.sold=(Number(s.sold)||0)+1;
       s.soldValue=(Number(s.soldValue)||0)+received;s.bestSale=Math.max(Number(s.bestSale)||0,received);
       ad.received=received;ad.multiplier=multiplier;ad.status='vendido';changed=true;
-      notify('Anúncio vendido por '+money(received)+'. Resultado: '+money(received-item.cost)+'.');
+      logActivity('Anúncio vendido: '+ad.vehicleName+' por '+money(received)+'.'); notify('Anúncio vendido por '+money(received)+'. Resultado: '+money(received-item.cost)+'.');
     });
     w.bank.investments.forEach(investment=>{
       if(investment.status!=='open'||now<investment.maturityAt)return;
@@ -415,6 +436,19 @@
     };
   }
 
+  document.addEventListener('submit', event=>{
+    const form=event.target;
+    if(!form || form.id!=='world-profile-form')return;
+    event.preventDefault();
+    const s=state(), values=Object.fromEntries(new FormData(form).entries());
+    const logoUrl=String(values.logoUrl||'').trim();
+    if(logoUrl && !/^https:\\/\\//i.test(logoUrl)){notify('Use uma URL HTTPS para a logo.');return;}
+    s.profile={...(s.profile||{}),dealershipName:String(values.dealershipName||'Garagem 44K').trim().slice(0,32),displayName:String(values.displayName||'Jogador').trim().slice(0,24),logoUrl,description:String(values.description||'').trim().slice(0,240),publicLogbook:form.elements.publicLogbook.checked,logbook:s.profile?.logbook||[]};
+    s.dealershipName=s.profile.dealershipName;
+    logActivity('Perfil da concessionária atualizado.');
+    notify('Perfil salvo na sua conta.');
+    window.render?.();
+  });
   document.addEventListener('click', event=>{
     const target=event.target;
     if (!target || typeof target.closest!=='function') return;
@@ -430,7 +464,7 @@
     }
   }, true);
 
-  window.__G44_WORLD_RESET=()=>{active=false;tab='factions';};
+  window.G44_LOG_ACTIVITY=logActivity;\n  window.__G44_WORLD_RESET=()=>{active=false;tab='factions';};
   setInterval(tickWorld,5000);
   setInterval(()=>{
     if(active && window.PLAYER_USER?.uid && $('#main') && !$('#main').querySelector('.world-page'))renderWorld();
