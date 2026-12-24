@@ -100,7 +100,8 @@ export default function Game({ user, game, onGameChange, onLogout }) {
     };
 
     window.S = migrateState(game);
-    window.render?.();
+    if (typeof window.initializePlayerGame === 'function') window.initializePlayerGame();
+    else window.render?.();
 
     const onPageHide = () => flush();
     window.addEventListener('pagehide', onPageHide);
