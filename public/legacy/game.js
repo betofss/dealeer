@@ -239,7 +239,7 @@ const views = {
   },
   ranking() {
     const rows=[...(window.DEALER_LEADERBOARD||[])];const uid=window.PLAYER_USER?.uid||'guest-local';
-    const me={uid,name:window.PLAYER_USER?.playerName||window.PLAYER_USER?.displayName||window.PLAYER_USER?.email?.split('@')[0]||'Você',dealerName:window.PLAYER_USER?.dealerName||'',elo:Number(S.elo||1000),level:playerLevel(),worth:worth(),sales:Number(S.sold||0),salesValue:Number(S.soldValue||0),bestSale:Number(S.bestSale||0),bestProfit:Number(S.best||0),stockCount:S.stock.length,tier:eloTier(Number(S.elo||1000))};
+    const me={uid,name:S.profile?.displayName||window.PLAYER_USER?.playerName||window.PLAYER_USER?.displayName||window.PLAYER_USER?.email?.split('@')[0]||'Você',dealerName:S.profile?.dealershipName||window.PLAYER_USER?.dealerName||'',elo:Number(S.elo||1000),level:playerLevel(),worth:worth(),sales:Number(S.sold||0),salesValue:Number(S.soldValue||0),bestSale:Number(S.bestSale||0),bestProfit:Number(S.best||0),stockCount:S.stock.length,tier:eloTier(Number(S.elo||1000))};
     if(!rows.some(x=>x.uid===uid))rows.push(me);
     const rankable=rows.map(x=>({...x,elo:Number(x.elo)||1000,worth:Number(x.worth)||0,sales:Number(x.sales)||0,salesValue:Number(x.salesValue)||0,bestSale:Number(x.bestSale)||0,bestProfit:Number(x.bestProfit)||0,stockCount:Number(x.stockCount)||0}));
     const sameTier=rankable.filter(x=>eloTier(x.elo)===eloTier(me.elo)).sort((a,b)=>b.elo-a.elo);
