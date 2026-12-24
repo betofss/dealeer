@@ -162,12 +162,20 @@ const ARGUMENTS = {
   historico:['📋 Mostrar histórico','Tenho laudo cautelar, manual e revisões para você conferir.']
 };
 
-// Pista: [troféus, prêmio grátis, prêmio do Club]
-const TRACK = [
-  [3,{pist:30},{pist:120}], [8,{cash:15000},{ipva:5}], [15,{box:1},{frags:2}],
-  [25,{box:1},{pist:280}], [32,{cash:45000},{car:'cla',pist:450}],
-  [40,{pist:65},{pist:320}], [55,{box:1},{frags:4}], [75,{cash:120000},{car:'a3',pist:500}]
-];
+// Trilha de 77 páginas: cada marco tem recompensa gratuita e recompensa Premium/Club.
+const TRACK = Array.from({ length: 77 }, (_, index) => {
+  const page = index + 1;
+  const trophies = 3 + index * 3;
+  const free = page % 7 === 0
+    ? { cash: 12000 * page, pist: 25 + page * 2 }
+    : page % 5 === 0
+      ? { box: 1, pist: 15 + page }
+      : { pist: 20 + page * 2, ...(page % 3 === 0 ? { frags: 1 } : {}) };
+  const premium = page % 11 === 0
+    ? { car: page % 22 === 0 ? 'a3' : 'cla', cash: 35000 * page, frags: 2 + Math.floor(page / 10) }
+    : { cash: 18000 * page, pist: 80 + page * 8, ...(page % 4 === 0 ? { ipva: 2 } : {}) };
+  return [trophies, free, premium];
+});
 
 const RARITIES = [
   ['Comum',25000,60,'#a9b5b2'], ['Rara',100000,138,'#ff9a45'],
