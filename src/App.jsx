@@ -92,7 +92,12 @@ export default function App() {
       if (!next) {
         setProfile(null);
         setProfileReady(true);
-        setEntryStage('auth');
+        // Visitantes novos precisam concluir apresentação e tutorial antes do login.
+        try {
+          setEntryStage(localStorage.getItem('g44-introduction-complete') === '1' ? 'auth' : 'landing');
+        } catch {
+          setEntryStage('landing');
+        }
       }
     });
   }, []);
