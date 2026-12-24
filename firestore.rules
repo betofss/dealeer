@@ -43,11 +43,21 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
-          'uid', 'displayName', 'division', 'points', 'updatedAt'
+          'uid', 'name', 'displayName', 'dealerName', 'division', 'points',
+          'elo', 'worth', 'sales', 'salesValue', 'bestSale', 'bestProfit',
+          'stockCount', 'updatedAt'
         ])
         && request.resource.data.uid == uid
         && request.resource.data.points is int
-        && request.resource.data.points >= 0;
+        && request.resource.data.points >= 0
+        && request.resource.data.elo is number
+        && request.resource.data.elo >= 0
+        && request.resource.data.worth is number
+        && request.resource.data.worth >= 0
+        && request.resource.data.sales is number
+        && request.resource.data.sales >= 0
+        && request.resource.data.stockCount is number
+        && request.resource.data.stockCount >= 0;
       allow delete: if false;
     }
 
