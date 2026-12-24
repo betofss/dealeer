@@ -66,11 +66,13 @@ export default function Game({ user, game, onGameChange, onLogout }) {
       if (pending.current) {
         const snapshot = pending.current;
         pending.current = null;
-        Promise.resolve(saveHandler.current?.(snapshot)).catch(error => {
+        return Promise.resolve(saveHandler.current?.(snapshot)).catch(error => {
           console.error('Falha ao persistir o jogo:', error);
           pending.current = snapshot;
+          throw error;
         });
       }
+      return Promise.resolve();
     };
 
     host.hidden = false;
@@ -88,7 +90,7 @@ export default function Game({ user, game, onGameChange, onLogout }) {
     };
     window.playerCloudFlush = async () => flush();
     window.STRADALE_AUTH = {
-      logout: async () => { flush(); await onLogout(); },
+      logout: async () => { await flush(); await onLogout(); },
       showLogin: () => onLogout()
     };
 
