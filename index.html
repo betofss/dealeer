@@ -5,10 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101216" />
     <meta name="description" content="Garagem 44K — construa seu império automotivo." />
+    <link id="legacy-game-style" rel="stylesheet" href="./legacy/style.css" disabled />
     <title>Garagem 44K</title>
   </head>
   <body>
     <div id="root"></div>
+    <div id="legacy-app" hidden>
+      <aside id="nav"></aside>
+      <div class="shell">
+        <header id="top"></header>
+        <main id="main"></main>
+      </div>
+      <div id="modal"></div>
+      <div id="toasts" aria-live="polite"></div>
+    </div>
+    <script src="./legacy/data.js"></script>
+    <script src="./legacy/vip-parts.js"></script>
+    <script src="./legacy/game.js"></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
