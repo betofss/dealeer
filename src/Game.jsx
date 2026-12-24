@@ -22,7 +22,7 @@ function migrateState(saved) {
   const cars = Array.isArray(window.CARS) ? window.CARS : [];
   const stock = (Array.isArray(old.inventory) ? old.inventory : []).flatMap((item, index) => {
     const oldModel = String(item.model || '').toLowerCase();
-    const firstToken = oldModel.split(/[\\s-]+/).filter(Boolean)[0] || '';
+    const firstToken = oldModel.split(/[\s-]+/).filter(Boolean)[0] || '';
     const match = cars.find(car => car.id === item.id)
       || cars.find(car => car.brand?.toLowerCase() === item.brand?.toLowerCase()
         && car.model?.toLowerCase() === oldModel)
