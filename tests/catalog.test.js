@@ -21,7 +21,7 @@ test('catálogo tem IDs únicos e dados essenciais', () => {
 
 test('catálogo respeita o recorte de anos e mantém o Fusca como exceção histórica de vendas', () => {
   const exceptions = cars.filter(car => Number(car.year) < 2000);
-  assert.deepEqual(exceptions.map(car => car.id), ['fusca']);
+  assert.equal(exceptions.map(car => car.id).join(','), 'fusca');
   assert.ok(cars.some(car => car.year >= 2024));
 });
 
