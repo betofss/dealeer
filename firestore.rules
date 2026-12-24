@@ -43,9 +43,9 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
-          'uid', 'name', 'displayName', 'dealerName', 'division', 'points',
-          'elo', 'worth', 'sales', 'salesValue', 'bestSale', 'bestProfit',
-          'stockCount', 'updatedAt'
+          'uid', 'name', 'displayName', 'dealerName', 'logoUrl', 'description',
+          'publicLogbook', 'logbook', 'division', 'points', 'elo', 'worth',
+          'sales', 'salesValue', 'bestSale', 'bestProfit', 'stockCount', 'updatedAt'
         ])
         && request.resource.data.uid == uid
         && request.resource.data.points is int
