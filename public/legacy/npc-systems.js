@@ -168,7 +168,7 @@
   }
   function renderProfile() {
     const s=state(),p=s.profile||{},w=ensureWorld();
-    const logo=/^https?:\\/\\//i.test(p.logoUrl||'')?'<img class="world-profile-logo" src="'+esc(p.logoUrl)+'" alt="Logo da concessionária">':'<div class="world-profile-logo-placeholder">44K</div>';
+    const logo=/^https?:\/\//i.test(p.logoUrl||'')?'<img class="world-profile-logo" src="'+esc(p.logoUrl)+'" alt="Logo da concessionária">':'<div class="world-profile-logo-placeholder">44K</div>';
     const board=(window.DEALER_LEADERBOARD||[]).filter(x=>x.uid!==window.PLAYER_USER?.uid&&x.publicLogbook!==false).slice(0,8);
     return '<div class="world-profile-hero">'+logo+'<div><small>PERFIL DO JOGADOR</small><h2>'+esc(p.dealershipName||s.dealershipName||'Garagem 44K')+'</h2><p>'+esc(p.description||'Concessionária em evolução.')+'</p><span>'+esc(p.displayName||window.PLAYER_USER?.displayName||'Jogador')+'</span></div></div><form id="world-profile-form" class="card world-profile-form"><h2>Identidade da concessionária</h2><label>Nome da concessionária<input name="dealershipName" maxlength="32" value="'+esc(p.dealershipName||s.dealershipName||'Garagem 44K')+'" required></label><label>Nome público do jogador<input name="displayName" maxlength="24" value="'+esc(p.displayName||window.PLAYER_USER?.displayName||'Jogador')+'"></label><label>Logo (URL HTTPS)<input name="logoUrl" type="url" value="'+esc(p.logoUrl||'')+'" placeholder="https://..."></label><label>Apresentação<textarea name="description" maxlength="240">'+esc(p.description||'Concessionária em evolução.')+'</textarea></label><label class="option"><input type="checkbox" name="publicLogbook" '+(p.publicLogbook===false?'':'checked')+'><span><b>Compartilhar histórico no ranking</b><br><small>Outros jogadores autenticados poderão ver os últimos registros.</small></span></label><button class="primary" type="submit">Salvar perfil</button></form><div class="world-metrics"><span><b>'+money(s.cash)+'</b><small>CAIXA</small></span><span><b>'+money((Number(s.cash)||0)+(s.stock||[]).reduce((n,x)=>n+(Number(x.cost)||0),0))+'</b><small>PATRIMÔNIO</small></span><span><b>'+Number(s.sold||0)+'</b><small>VENDAS</small></span><span><b>'+((s.stock||[]).length)+'</b><small>VEÍCULOS</small></span></div><h2>Histórico da sua garagem</h2>'+((p.logbook||[]).map(entry=>'<div class="item"><b>'+esc(entry.text)+'</b><span>'+new Date(entry.at).toLocaleString('pt-BR')+'</span></div>').join('')||'<p>Nenhuma atividade registrada ainda.</p>')+'<h2>Concessionárias de outros jogadores</h2>'+board.map(x=>'<div class="item"><b>'+esc(x.dealerName||x.displayName||'Concessionária')+'</b><span>'+esc(x.displayName||'Jogador')+' · '+Number(x.elo||0)+' ELO</span></div>').join('');
   }
@@ -340,7 +340,7 @@
       if (lot.status!=='open') return;
       if (now>=lot.endsAt) {
         if (lot.highestBidder==='player') {
-          addCar(lot.vehicleId,lot.currentBid,{npcAuctionPurchase:true,auctionOnly:!!carById(lot.vehicleId)?.tag==='auction'});
+          addCar(lot.vehicleId,lot.currentBid,{npcAuctionPurchase:true,auctionOnly:carById(lot.vehicleId)?.tag==='auction'});
           lot.status='vencido por você'; logActivity('Leilão vencido: '+lot.vehicleName+' por '+money(lot.currentBid)+'.');
           notify('Leilão vencido! '+lot.vehicleName+' foi transferido para seu estoque.');
         } else lot.status='arrematado por NPC';
@@ -442,7 +442,7 @@
     event.preventDefault();
     const s=state(), values=Object.fromEntries(new FormData(form).entries());
     const logoUrl=String(values.logoUrl||'').trim();
-    if(logoUrl && !/^https:\\/\\//i.test(logoUrl)){notify('Use uma URL HTTPS para a logo.');return;}
+    if(logoUrl && !/^https:\/\//i.test(logoUrl)){notify('Use uma URL HTTPS para a logo.');return;}
     s.profile={...(s.profile||{}),dealershipName:String(values.dealershipName||'Garagem 44K').trim().slice(0,32),displayName:String(values.displayName||'Jogador').trim().slice(0,24),logoUrl,description:String(values.description||'').trim().slice(0,240),publicLogbook:form.elements.publicLogbook.checked,logbook:s.profile?.logbook||[]};
     s.dealershipName=s.profile.dealershipName;
     logActivity('Perfil da concessionária atualizado.');
