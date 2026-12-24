@@ -113,7 +113,7 @@
     return '<h1>Leilões globais contra NPCs</h1><p>Os lances reservam dinheiro. Se um NPC superar sua oferta, a reserva é devolvida; se você vencer, o veículo entra no seu estoque ao encerrar o lote.</p><div class="world-grid">'+w.auctions.map(lot => {
       const open=lot.status==='open'&&lot.endsAt>Date.now(), player=lot.highestBidder==='player';
       return '<article class="card world-card"><small>LOTE · '+esc(lot.seller)+'</small><h2>'+esc(lot.vehicleName)+'</h2><div class="world-auction-art">🔨</div><p>Lance atual <b>'+money(lot.currentBid)+'</b></p><p>'+ (player?'<span class="badge ok">Você está vencendo</span>':'<span class="badge">NPC está vencendo</span>')+'</p><p>Encerra em <b>'+Math.max(0,Math.ceil((lot.endsAt-Date.now())/1000))+'s</b></p><button class="primary wide" data-world-action="bid" data-world-id="'+lot.id+'" '+(!open?'disabled':'')+'>Lance mínimo '+money(Math.ceil(lot.currentBid*1.05))+'</button></article>';
-    }).join('')+'</div><button data-world-action="refresh-auctions">Gerar novos lotes encerrados</button>';
+    }).join('')+'</div><button data-world-action="refresh-auctions">Atualizar leilões encerrados</button>';
   }
 
   function renderContracts() {
@@ -249,7 +249,7 @@
       const index=(s.stock||[]).findIndex(item=>Number(item.uid)===Number(contract.vehicleUid));
       if (index<0) return notify('O veículo não está mais no estoque.');
       s.stock.splice(index,1); s.cash+=contract.price; s.profit=(Number(s.profit)||0)+(contract.price-(Number(contract.cost)||0));
-      s.sold=(Number(s.sold)||0)+1;
+      s.sold=(Number(s.sold)||0)+1; s.soldValue=(Number(s.soldValue)||0)+contract.price; s.bestSale=Math.max(Number(s.bestSale)||0,contract.price);
     }
     contract.status=accepted?'concluído':'recusado';
     contract.reserved=0;
@@ -378,7 +378,7 @@
     if (action==='research') research(id);
     if (action==='mission') mission(id);
     if (action==='bid') bid(id);
-    if (action==='refresh-auctions') { ensureWorld().auctions=[]; ensureAuctions(); }
+    if (action==='refresh-auctions') { ensureAuctions(); }
     if (action==='contract-buy') createContract('buy',id);
     if (action==='contract-sell') createContract('sell',id);
     if (action==='contract-accept') respondContract(id,true);
