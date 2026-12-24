@@ -75,6 +75,7 @@ export default function Game({ user, game, onGameChange, onLogout }) {
       return Promise.resolve();
     };
 
+    window.__G44_WORLD_RESET?.();
     host.hidden = false;
     if (style) style.disabled = false;
     window.PLAYER_USER = {
