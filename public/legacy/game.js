@@ -39,7 +39,7 @@ let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
 // O estado de cada conta é carregado exclusivamente de players/{uid} após autenticação.
 S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.vipActive=!!S.vipActive; S.vipRewardLevel=Number(S.vipRewardLevel)||0; S.eventProgress=S.eventProgress||{}; S.eventClaimed=Array.isArray(S.eventClaimed)?S.eventClaimed:[]; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
-let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
+let page = 'vendas', marketTab='mercado', marketPage=1, filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const order={price:(a,b)=>price(a)-price(b),deal:(a,b)=>(price(b)-b.price)-(price(a)-a.price),cv:(a,b)=>(b.cv||0)-(a.cv||0),fav:(a,b)=>Number(S.fav.includes(b.id))-Number(S.fav.includes(a.id))};
 const save = () => { if(!window.PLAYER_USER||!window.PLAYER_USER.uid)return; if(window.playerCloudSave)window.playerCloudSave(S); };
 window.createFreshPlayerState = () => fresh();
@@ -251,7 +251,7 @@ const views = {
     const b = Object.entries(S.brands).sort((a,b) => b[1] - a[1])[0];
     return `<h1>Seu Wrapped</h1><div class="grid">${[['Vendas',S.sold],['Resultado total',money(S.profit)],['Melhor venda',money(S.best)],['Calotes',S.defaults],['Marca favorita',b ? b[0] : 'Nenhuma ainda']].map(x => `<article class="card event"><small>${x[0]}</small><h1>${x[1]}</h1></article>`).join('')}</div>`;
   },
-  config() { return `<h1>Configurações</h1><p>O progresso fica salvo somente neste navegador.</p>${btn('reset','Apagar progresso')}`; }
+  config() { return `<h1>Configurações</h1><p>O progresso é salvo na nuvem e vinculado exclusivamente à sua conta.</p>${btn('reset','Apagar progresso')}`; }
 };
 function stockPanel(){
  const rows=S.stock.map(x=>{const c=byId(x.id);if(!c)return '';const value=itemValue(x,c);return '<article class="card">'+photo(c)+'<div class="brand">'+esc(c.brand)+'</div><h3>'+esc(c.model)+'</h3>'+specs(c)+'<p>Custo '+money(x.cost)+'<br>Valor atual <b>'+money(value)+'</b><br><small>'+esc(x.paint||'Original')+' · Condição +'+(x.condition||0)+'%</small></p><div class="row">'+(x.auctionOnly?btn('auctionSell','Leiloar',x.uid,'lime wide'):btn('quick','Venda rápida '+money(round(value*.96)),x.uid,'primary')+btn('detail','Preparar',x.uid,''))+'</div></article>';}).join('');
@@ -266,13 +266,22 @@ function detailingModal(uid){
  modal('<div class="pad"><h2>Estética automotiva</h2><p>'+esc(c.brand+' '+c.model)+' · valor atual '+money(itemValue(x,c))+'</p><h3>Pintura e envelopamento</h3><div class="detail-colors">'+[['Original','#aeb8b4'],['Rosso Corsa','#c61e2d'],['Nero','#15191b'],['Blu Tour de France','#173c70'],['Giallo Modena','#e8c72e'],['Verde British','#174b3c'],['Prata Nurburgring','#aab2ba']].map(([n,col])=>'<button data-a="paint" data-v="'+uid+'" data-color="'+n+'" style="--paint:'+col+'">'+n+'</button>').join('')+'</div><p>Polimento profissional: '+money(round(base*.012))+' · +3% de valorização (até +20%).</p>'+btn('polish','Polir veículo',uid,'primary')+btn('close','Fechar','','')+'</div>');
 }
 function marketCards() {
-  const list = CARS.filter(c => (!isCarPass(c)||c.tag==='frag')&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
-  return list.sort(order[filter.sort]||order.price).map(c => {
+  const list = CARS.filter(c => (!isCarPass(c)||c.tag==='frag')&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category)).sort(order[filter.sort]||order.price);
+  const pageSize = 12, pages = Math.max(1, Math.ceil(list.length / pageSize));
+  marketPage = Math.max(1, Math.min(marketPage, pages));
+  const visible = list.slice((marketPage - 1) * pageSize, marketPage * pageSize);
+  const cards = visible.map(c => {
     let label = '🛒 Comprar', off = S.cash < price(c), a = 'buy';
     if (c.tag === 'pass' && !S.pass) { label = '🔒 Liberar com CarPass'; a = 'pass'; off = false; }
     if (c.tag === 'frag') { const cost=fragmentCost(c);label = `💜 Trocar ${cost} fragmentos (${S.frags}/${cost})`; off = S.frags < cost; }
-    return `<article class="card">${btn('fav',S.fav.includes(c.id) ? '❤️' : '♡',c.id,'heart')}${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<small>PREÇO DE COMPRA</small> ${trend(c)}<div class="price">${money(price(c))}</div>${btn(a,label,c.id,'primary wide',off)}</article>`;
+    return `<article class="card">${btn('fav',S.fav.includes(c.id) ? '❤️' : '♡',c.id,'heart')}${photo(c)}<div class="brand">${esc(c.brand)}</div><h3>${esc(c.model)}</h3>${specs(c)}<small>PREÇO DE COMPRA</small> ${trend(c)}<div class="price">${money(price(c))}</div>${btn(a,label,c.id,'primary wide',off)}</article>`;
   }).join('') || '<p>Nenhum carro encontrado.</p>';
+  const pager = pages > 1 ? '<nav class="market-pagination" aria-label="Paginação do mercado">' +
+    btn('marketPage','← Anterior',Math.max(1,marketPage-1),'',marketPage===1) +
+    '<span>Página '+marketPage+' de '+pages+' · '+list.length+' veículos</span>' +
+    btn('marketPage','Próxima →',Math.min(pages,marketPage+1),'',marketPage===pages) +
+    '</nav>' : '<div class="market-pagination"><span>'+list.length+' veículos disponíveis</span></div>';
+  return cards + pager;
 }
 function render() {
   grantVipLevelRewards();
@@ -353,7 +362,7 @@ function trackModal() {
   const cell = (row, i, vip) => {
     const key = `${vip}-${i}`, done = S.claimed.includes(key), left = row[0] - S.trophies;
     const button = done ? btn('', '✓ Recebido','','wide',true) : left > 0 ? btn('',`🔒 Faltam ${left}`,'','wide',true) : vip && !S.club ? btn('club','Liberar com Club','','primary wide') : btn('claim','Coletar',key,'primary wide');
-    return `<div class="card ${vip ? 'vip' : ''}"><small>${vip ? '👑 CLUB' : 'GRÁTIS'}</small><h3>${rewardText(row[vip + 1])}</h3>${button}</div>`;
+    return `<div class="card ${vip ? 'vip' : ''}"><small>${vip ? '👑 PREMIUM / CLUB' : 'GRÁTIS'} · PÁGINA ${i+1}/${TRACK.length}</small><h3>${rewardText(row[vip + 1])}</h3>${button}</div>`;
   };
   modal(`<div class="challenge" style="border-radius:0;padding:28px"><small style="color:#cde4de">TEMPORADA DE 7 DIAS</small><h1>Pistas de prêmios</h1>🏆 ${S.trophies} troféus · venda normal +1 · especial +3</div><div class="pad">${TRACK.map((r,i) => `<div class="track">${cell(r,i,0)}<b>🏆<br>${r[0]}</b>${cell(r,i,1)}</div>`).join('')}</div>`);
 }
@@ -425,10 +434,11 @@ function rollover() {
 /* ---------- Ações dos botões ---------- */
 const act = {
   go(v) { if(v==='garagem'){page='mercado';marketTab='estoque';}else{page=v;if(v==='mercado')marketTab='mercado';}render();scrollTo(0,0); },
-  marketTab(v){marketTab=v;render();},
+  marketTab(v){marketTab=v;marketPage=1;render();},
   playerLogout(){if(window.STRADALE_AUTH)window.STRADALE_AUTH.logout().catch(error=>toast('Não foi possível encerrar a sessão: '+error.message));closeModal();},
   restoreGuest(){if(!confirm('Restaurar o progresso visitante deste dispositivo? Isso substituirá o progresso atual da conta.'))return;if(window.restoreGuestProgress&&window.restoreGuestProgress()){closeModal();toast('Progresso visitante restaurado e sincronizado.');}else toast('Não foi encontrado um backup visitante.');},
-  category(v) { filter.category = v; render(); },
+  category(v) { filter.category = v; marketPage=1; render(); },
+  marketPage(v) { marketPage=Number(v)||1; render(); scrollTo(0,0); },
   account(){const u=window.PLAYER_USER;modal('<div class="pad"><h2>Conta GARAGEM 44K</h2><p>Seu progresso está vinculado à sua conta e sincronizado com a nuvem.</p><p><b>'+esc(u&&u.displayName||u&&u.email||'Jogador')+'</b></p><p class="muted" id="playerAuthStatus">'+esc(window.PLAYER_CLOUD_STATUS||'Conta conectada.')+'</p><button data-a="playerLogout" class="primary">Sair da conta</button><button data-a="close">Fechar</button></div>');},
   close: closeModal, club: clubModal, track: trackModal,
   dismiss() { S.last = S.client; nextClient(); render(); }, accept() { openNegotiation(); },
@@ -521,13 +531,13 @@ document.addEventListener('input', e => {
   const target=e&&e.target;if(!target)return;
   if(target.closest&&target.closest('#inGameSiteForm')){const f=document.querySelector('#inGameSiteForm'),v=Object.fromEntries(new FormData(f).entries()),p=document.querySelector('#inGameSitePreview');if(p){p.style.setProperty('--accent',v.accent||'#dce63e');p.style.backgroundImage=v.bannerImage?'linear-gradient(110deg,#09231be8,#1d483a80),url('+JSON.stringify(v.bannerImage)+')':'linear-gradient(120deg,#0b211b,#163b31)';p.innerHTML='<h1>'+esc(v.bannerTitle||'Sua vitrine')+'</h1><p>'+esc(v.bannerText||'')+'</p><b>'+esc(v.announcement||'')+'</b>';}}
   if (target.id === 'slider') { N.price = +target.value; updateNegotiation(); }
-  if (target.id === 'search') { filter.q = target.value; $('#cars').innerHTML = marketCards(); }
+  if (target.id === 'search') { filter.q = target.value; marketPage=1; $('#cars').innerHTML = marketCards(); }
 });
 document.addEventListener('change', e => {
   const target=e&&e.target;if(!target)return;
   const { id, value, checked } = target;
   if (id === 'ipva' || id === 'boost') { N[id] = checked; updateNegotiation(); }
-  if (id === 'body' || id === 'sort') { filter[id] = value; $('#cars').innerHTML = marketCards(); }
+  if (id === 'body' || id === 'sort') { filter[id] = value; marketPage=1; $('#cars').innerHTML = marketCards(); }
 });
 document.addEventListener('submit', async e => {
   const target=e&&e.target;if(!target)return;
