@@ -75,15 +75,16 @@
     const w = ensureWorld();
     if (!w) return;
     if (w.auctions.some(lot => lot.status === 'open' && lot.endsAt > Date.now())) return;
+    const history = w.auctions.filter(lot => lot.status !== 'open').slice(0, 4);
     const pool = cars().filter(car => !['pass','frag','auction'].includes(car.tag) && Number(car.price) >= 90000);
     const shuffled = [...pool].sort(() => Math.random() - .5).slice(0, 4);
-    w.auctions = shuffled.map((car, index) => ({
+    w.auctions = [...history, ...shuffled.map((car, index) => ({
       id:'npc-lot-'+Date.now()+'-'+index, vehicleId:car.id, vehicleName:car.brand+' '+car.model,
       seller:npcNames[index % npcNames.length], openingBid:round(car.price*.72),
       currentBid:round(car.price*.72), highestBidder:'npc', reserved:0,
       endsAt:Date.now()+90000+index*25000, nextNpcBidAt:Date.now()+12000,
       status:'open', npcBidCount:0
-    }));
+    }))].slice(0, 8);
   }
 
   function renderTabs() {
@@ -231,7 +232,7 @@
     w.contracts.unshift({
       id:'npc-contract-'+Date.now()+'-'+Math.floor(Math.random()*9999),
       kind, vehicleId:car.id, vehicleName:car.brand+' '+car.model, vehicleUid:item?.uid||null,
-      price, dealer, status:'aguardando resposta', npcDecision:Math.random()<.8?'accepted':'rejected',
+      price, cost:item?.cost||0, dealer, status:'aguardando resposta', npcDecision:Math.random()<.8?'accepted':'rejected',
       expiresAt:Date.now()+45000, reserved:kind==='buy'?price:0
     });
     notify('Contrato enviado para '+dealer+'.');
@@ -247,7 +248,7 @@
     } else if (accepted) {
       const index=(s.stock||[]).findIndex(item=>Number(item.uid)===Number(contract.vehicleUid));
       if (index<0) return notify('O veículo não está mais no estoque.');
-      s.stock.splice(index,1); s.cash+=contract.price; s.profit=(Number(s.profit)||0)+(contract.price-(Number(contract.price)||0));
+      s.stock.splice(index,1); s.cash+=contract.price; s.profit=(Number(s.profit)||0)+(contract.price-(Number(contract.cost)||0));
       s.sold=(Number(s.sold)||0)+1;
     }
     contract.status=accepted?'concluído':'recusado';
