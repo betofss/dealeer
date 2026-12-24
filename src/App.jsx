@@ -158,12 +158,16 @@ export default function App() {
       const points = Math.max(0, Math.floor(profit + sales * 2500));
       const division = elo >= 2400 ? 'Global' : elo >= 2100 ? 'Diamante' : elo >= 1800 ? 'Platina' : elo >= 1500 ? 'Ouro' : elo >= 1200 ? 'Prata' : 'Bronze';
       const playerName = user.displayName || user.email?.split('@')[0] || 'Jogador';
-      await setDoc(doc(db, 'leaderboard', user.uid), {
-        uid: user.uid, name: playerName, displayName: playerName, dealerName: next.dealershipName || playerName,
-        division, points, elo, worth, sales, salesValue: Math.max(0, Number(next.soldValue) || 0),
-        bestSale: Math.max(0, Number(next.bestSale) || 0), bestProfit: Math.max(0, Number(next.best) || 0),
-        stockCount: stock.length, updatedAt: serverTimestamp()
-      }, { merge: true });
+      try {
+        await setDoc(doc(db, 'leaderboard', user.uid), {
+          uid: user.uid, name: playerName, displayName: playerName, dealerName: next.dealershipName || playerName,
+          division, points, elo, worth, sales, salesValue: Math.max(0, Number(next.soldValue) || 0),
+          bestSale: Math.max(0, Number(next.bestSale) || 0), bestProfit: Math.max(0, Number(next.best) || 0),
+          stockCount: stock.length, updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch (rankingError) {
+        console.warn('O progresso foi salvo, mas a atualização do ranking falhou.', rankingError);
+      }
       window.PLAYER_CLOUD_STATUS = 'Progresso salvo na nuvem.';
     } catch (exception) {
       console.error('Não foi possível salvar o progresso:', exception);
